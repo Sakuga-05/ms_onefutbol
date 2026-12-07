@@ -73,6 +73,7 @@ export class ApuestasRepository {
     return this.repository.find({
       where: { aficionado: { id: aficionadoId } },
       relations: {
+        aficionado: true,
         partido: true,
         metodoPagoAficionado: {
           metodoPago: true,

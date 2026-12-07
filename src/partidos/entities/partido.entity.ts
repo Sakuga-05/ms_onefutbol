@@ -26,6 +26,9 @@ export class Partido {
   @Column({ length: 30, default: 'PROGRAMADO' })
   estado!: string;
 
+  @Column({ name: 'apuestas_abiertas', type: 'boolean', default: true })
+  apuestasAbiertas!: boolean;
+
   @Column({ type: 'text', nullable: true })
   descripcion!: string | null;
 

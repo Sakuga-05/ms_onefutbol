@@ -2,6 +2,7 @@ import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
+  Inject,
   Injectable,
   Logger,
   ServiceUnavailableException,
@@ -10,16 +11,26 @@ import {
 import { ConfigService } from '@nestjs/config';
 import axios, { type AxiosResponse } from 'axios';
 import type { Request } from 'express';
+import {
+  ACTIVE_AFICIONADO_LOOKUP,
+  type ActiveAficionadoLookup,
+} from '../../aficionados/active-aficionado-lookup.interface';
+import type { AuthenticatedRequest } from '../interfaces/authenticated-request.interface';
 
 interface PermissionValidationResponse {
   allowed: boolean;
+  email: string | null;
 }
 
 @Injectable()
 export class SecurityGuard implements CanActivate {
   private readonly logger = new Logger(SecurityGuard.name);
 
-  constructor(private readonly configService: ConfigService) {}
+  constructor(
+    private readonly configService: ConfigService,
+    @Inject(ACTIVE_AFICIONADO_LOOKUP)
+    private readonly aficionadosRepository: ActiveAficionadoLookup,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     if (context.getType() !== 'http') {
@@ -86,11 +97,36 @@ export class SecurityGuard implements CanActivate {
       );
     }
 
+    const authenticatedEmail =
+      typeof response.data.email === 'string'
+        ? response.data.email.trim().toLowerCase()
+        : '';
+    if (!response.data.allowed && authenticatedEmail) {
+      const aficionado =
+        await this.aficionadosRepository.findActiveByEmail(authenticatedEmail);
+      if (aficionado && this.canUseAficionadoRoutes(request, aficionado.id)) {
+        (request as AuthenticatedRequest).authenticatedEmail =
+          authenticatedEmail;
+        return true;
+      }
+    }
+
     if (!response.data.allowed) {
       throw new ForbiddenException(
         'No tiene permiso para acceder a este recurso',
       );
     }
+
+    if (!authenticatedEmail) {
+      this.logger.error(
+        'El servicio de seguridad no devolvió el correo autenticado',
+      );
+      throw new ServiceUnavailableException(
+        'Identidad inválida del servicio de seguridad',
+      );
+    }
+
+    (request as AuthenticatedRequest).authenticatedEmail = authenticatedEmail;
 
     return true;
   }
@@ -110,8 +146,48 @@ export class SecurityGuard implements CanActivate {
 
   private getPermissionUrl(requestPath: string): string {
     const path = requestPath.startsWith('/') ? requestPath : `/${requestPath}`;
-    return path === '/api' || path.startsWith('/api/')
-      ? path
-      : `/api${path}`;
+    return path === '/api' || path.startsWith('/api/') ? path : `/api${path}`;
+  }
+
+  private canUseAficionadoRoutes(
+    request: Request,
+    aficionadoId: number,
+  ): boolean {
+    const method = request.method.toUpperCase();
+    const path = this.getPermissionUrl(request.path);
+    if (
+      method === 'GET' &&
+      [
+        '/api/aficionados/me',
+        '/api/apuestas/disponibles',
+        '/api/partidos',
+        '/api/equipos',
+      ].includes(path)
+    ) {
+      return true;
+    }
+    if (method === 'POST' && path === '/api/apuestas') {
+      return true;
+    }
+
+    const ownAficionadoMethods =
+      /^\/api\/aficionados\/(\d+)\/metodos-pago$/.exec(path);
+    if (
+      method === 'GET' &&
+      ownAficionadoMethods &&
+      Number(ownAficionadoMethods[1]) === aficionadoId
+    ) {
+      return true;
+    }
+
+    const ownBets = /^\/api\/apuestas\/aficionado\/(\d+)$/.exec(path);
+    if (method === 'GET' && ownBets && Number(ownBets[1]) === aficionadoId) {
+      return true;
+    }
+
+    return (
+      ['GET', 'PATCH', 'DELETE'].includes(method) &&
+      /^\/api\/apuestas\/\d+$/.test(path)
+    );
   }
 }

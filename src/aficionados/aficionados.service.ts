@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -37,29 +38,51 @@ export class AficionadosService {
     return AficionadoMapper.toResponseDtoList(aficionados);
   }
 
+  async findMe(correoElectronico: string): Promise<AficionadoResponseDto> {
+    const aficionado =
+      await this.customAficionadosRepository.findActiveByEmail(
+        correoElectronico,
+      );
+    if (!aficionado) {
+      throw new ForbiddenException(
+        'La cuenta autenticada no tiene un perfil de aficionado activo asociado',
+      );
+    }
+    return AficionadoMapper.toResponseDto(aficionado);
+  }
+
   async findOne(id: number): Promise<AficionadoResponseDto> {
     return AficionadoMapper.toResponseDto(await this.findAficionado(id));
   }
 
   async findBoletos(id: number) {
-    const aficionado = await this.customAficionadosRepository.findWithBoletos(id);
-    if (!aficionado) throw new NotFoundException(`No se encontró el aficionado con id ${id}`);
+    const aficionado =
+      await this.customAficionadosRepository.findWithBoletos(id);
+    if (!aficionado)
+      throw new NotFoundException(`No se encontró el aficionado con id ${id}`);
     return aficionado.boletos ?? [];
   }
 
   async findMetodosPago(id: number) {
-    const aficionado = await this.customAficionadosRepository.findWithMetodosPago(id);
-    if (!aficionado) throw new NotFoundException(`No se encontró el aficionado con id ${id}`);
+    const aficionado =
+      await this.customAficionadosRepository.findWithMetodosPago(id);
+    if (!aficionado)
+      throw new NotFoundException(`No se encontró el aficionado con id ${id}`);
     return aficionado.metodosPago ?? [];
   }
 
   async findApuestas(id: number) {
-    const aficionado = await this.customAficionadosRepository.findWithApuestas(id);
-    if (!aficionado) throw new NotFoundException(`No se encontró el aficionado con id ${id}`);
+    const aficionado =
+      await this.customAficionadosRepository.findWithApuestas(id);
+    if (!aficionado)
+      throw new NotFoundException(`No se encontró el aficionado con id ${id}`);
     return aficionado.apuestas ?? [];
   }
 
-  async update(id: number, dto: UpdateAficionadoDto): Promise<AficionadoResponseDto> {
+  async update(
+    id: number,
+    dto: UpdateAficionadoDto,
+  ): Promise<AficionadoResponseDto> {
     const aficionado = await this.findAficionado(id);
     if (dto.numeroDocumento !== undefined) {
       await this.validateUniqueDocumento(dto.numeroDocumento, id);
@@ -127,4 +150,3 @@ export class AficionadosService {
     }
   }
 }
-

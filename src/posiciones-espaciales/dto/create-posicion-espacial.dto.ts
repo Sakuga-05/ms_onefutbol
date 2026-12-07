@@ -1,9 +1,17 @@
-import { IsDateString, IsInt, IsNumber, IsOptional, IsPositive } from 'class-validator';
+import {
+  IsDateString,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+} from 'class-validator';
+
 export class CreatePosicionEspacialDto {
   @IsNumber() x!: number;
   @IsNumber() y!: number;
   @IsOptional() @IsNumber() z?: number;
   @IsOptional() @IsDateString() momento?: string;
-  @IsInt() @IsPositive() jugadorId!: number;
-  @IsInt() @IsPositive() pelotaId!: number;
+  @IsOptional() @IsInt() @IsPositive() jugadorId?: number | null;
+  @IsOptional() @IsInt() @IsPositive() pelotaId?: number | null;
+  @IsInt() @IsPositive() partidoId!: number;
 }

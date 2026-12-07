@@ -5,35 +5,46 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ServiceUnavailableException } from '@nestjs/common';
+import { jest } from '@jest/globals';
 import axios, { AxiosHeaders, AxiosResponse } from 'axios';
+import type { ActiveAficionadoLookup } from '../../aficionados/active-aficionado-lookup.interface';
 import { SecurityGuard } from './security.guard';
 
 interface PermissionValidationResponse {
   allowed: boolean;
+  email: string | null;
 }
 
 describe('SecurityGuard', () => {
   let guard: SecurityGuard;
+  const aficionadosRepository = {
+    findActiveByEmail: jest.fn(),
+  };
 
   const createContext = (
     type: string,
     authorization?: string,
-  ): ExecutionContext =>
-    ({
+    path = '/aficionados',
+    method = 'GET',
+  ): ExecutionContext => {
+    const request = {
+      path,
+      method,
+      headers: { authorization },
+    };
+    return {
       getType: () => type,
       switchToHttp: () => ({
-        getRequest: () => ({
-          path: '/aficionados',
-          method: 'GET',
-          headers: { authorization },
-        }),
+        getRequest: () => request,
       }),
-    }) as unknown as ExecutionContext;
+    } as unknown as ExecutionContext;
+  };
 
   const permissionResponse = (
     allowed: boolean,
+    email: string | null = allowed ? 'Aficionado@Example.com' : null,
   ): AxiosResponse<PermissionValidationResponse> => ({
-    data: { allowed },
+    data: { allowed, email },
     status: 200,
     statusText: 'OK',
     headers: {},
@@ -42,8 +53,10 @@ describe('SecurityGuard', () => {
 
   beforeEach(() => {
     jest.restoreAllMocks();
+    aficionadosRepository.findActiveByEmail.mockResolvedValue(null);
     guard = new SecurityGuard(
       new ConfigService({ MS_SECURITY: 'http://localhost:8181/' }),
+      aficionadosRepository as unknown as ActiveAficionadoLookup,
     );
   });
 
@@ -57,10 +70,9 @@ describe('SecurityGuard', () => {
     const post = jest
       .spyOn(axios, 'post')
       .mockResolvedValue(permissionResponse(true));
+    const context = createContext('http', 'Bearer test-token');
 
-    await expect(
-      guard.canActivate(createContext('http', 'Bearer test-token')),
-    ).resolves.toBe(true);
+    await expect(guard.canActivate(context)).resolves.toBe(true);
 
     expect(post).toHaveBeenCalledWith(
       'http://localhost:8181/api/internal/security/permissions-validation',
@@ -70,14 +82,65 @@ describe('SecurityGuard', () => {
         timeout: 5000,
       },
     );
+    expect(context.switchToHttp().getRequest()).toMatchObject({
+      authenticatedEmail: 'aficionado@example.com',
+    });
   });
 
   it('rejects a denied permission', async () => {
-    jest.spyOn(axios, 'post').mockResolvedValue(permissionResponse(false));
+    jest
+      .spyOn(axios, 'post')
+      .mockResolvedValue(permissionResponse(false, 'fan@example.com'));
 
     await expect(
       guard.canActivate(createContext('http', 'Bearer test-token')),
     ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('allows a verified fan to use betting self-service routes without a role permission', async () => {
+    jest
+      .spyOn(axios, 'post')
+      .mockResolvedValue(permissionResponse(false, 'Fan@Example.com'));
+    aficionadosRepository.findActiveByEmail.mockResolvedValue({
+      id: 17,
+    });
+    const context = createContext(
+      'http',
+      'Bearer test-token',
+      '/apuestas/disponibles',
+    );
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+
+    expect(aficionadosRepository.findActiveByEmail).toHaveBeenCalledWith(
+      'fan@example.com',
+    );
+    expect(context.switchToHttp().getRequest()).toMatchObject({
+      authenticatedEmail: 'fan@example.com',
+    });
+  });
+
+  it('does not allow a fan to access another profile through a self-service route', async () => {
+    jest
+      .spyOn(axios, 'post')
+      .mockResolvedValue(permissionResponse(false, 'fan@example.com'));
+    aficionadosRepository.findActiveByEmail.mockResolvedValue({
+      id: 17,
+    });
+
+    await expect(
+      guard.canActivate(
+        createContext('http', 'Bearer test-token', '/apuestas/aficionado/18'),
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('fails closed when the security service does not return an email', async () => {
+    jest.spyOn(axios, 'post').mockResolvedValue(permissionResponse(true, null));
+
+    await expect(
+      guard.canActivate(createContext('http', 'Bearer test-token')),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
   it('fails closed when the security service is unavailable', async () => {

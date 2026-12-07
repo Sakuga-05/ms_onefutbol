@@ -25,13 +25,73 @@ export class AnotacionesService {
   async create(dto: CreateAnotacionDto): Promise<AnotacionResponseDto> {
     const [partido, jugador] = await Promise.all([this.findPartido(dto.partidoId), this.findJugador(dto.jugadorId)]);
     this.validateMatchInProgress(partido);
-    await this.validatePlayerBelongsToMatch(partido, jugador.id);
+    const equipoId = await this.validatePlayerBelongsToMatch(partido, jugador.id);
     await this.validateDuplicate(dto, dto.partidoId, dto.jugadorId);
-    const saved = await this.repository.save(
-      AnotacionMapper.toEntity(dto, partido, jugador),
+
+    const isGoal = (dto.tipo ?? 'GOL').trim().toUpperCase() === 'GOL';
+    const { saved, marcador } = await this.repository.manager.transaction(
+      async (manager) => {
+        const lockedPartido = await manager.findOne(Partido, {
+          where: { id: partido.id },
+          relations: { equipoLocal: true, equipoVisitante: true },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!lockedPartido) {
+          throw new NotFoundException(
+            `No se encontro el partido con id ${partido.id}`,
+          );
+        }
+        this.validateMatchInProgress(lockedPartido);
+
+        const saved = await manager.save(
+          Anotacion,
+          AnotacionMapper.toEntity(dto, lockedPartido, jugador),
+        );
+        let marcador:
+          | {
+              equipoLocalId: number;
+              equipoVisitanteId: number;
+              golesLocal: number;
+              golesVisitante: number;
+            }
+          | undefined;
+
+        if (isGoal) {
+          const equipoLocalId = lockedPartido.equipoLocal?.id;
+          const equipoVisitanteId = lockedPartido.equipoVisitante?.id;
+          if (!equipoLocalId || !equipoVisitanteId) {
+            throw new ConflictException(
+              'El partido debe tener ambos equipos participantes asignados',
+            );
+          }
+
+          lockedPartido.golesLocal ??= 0;
+          lockedPartido.golesVisitante ??= 0;
+          if (equipoId === equipoLocalId) {
+            lockedPartido.golesLocal += 1;
+          } else if (equipoId === equipoVisitanteId) {
+            lockedPartido.golesVisitante += 1;
+          } else {
+            throw new ConflictException(
+              'El equipo del jugador ya no participa en el partido',
+            );
+          }
+
+          await manager.save(Partido, lockedPartido);
+          marcador = {
+            equipoLocalId,
+            equipoVisitanteId,
+            golesLocal: lockedPartido.golesLocal ?? 0,
+            golesVisitante: lockedPartido.golesVisitante ?? 0,
+          };
+        }
+
+        return { saved, marcador };
+      },
     );
+
     const response = AnotacionMapper.toResponseDto(saved);
-    await this.notifications.notifyAnnotation(response, jugador);
+    await this.notifications.notifyAnnotation(response, jugador, marcador);
     return response;
   }
   async findAll(): Promise<AnotacionResponseDto[]> {
@@ -49,7 +109,6 @@ export class AnotacionesService {
     await this.validatePlayerBelongsToMatch(targetPartido, targetJugador.id);
     const partidoId = partido?.id ?? entity.partido.id;
     const jugadorId = targetJugador.id;
-    const minuto = dto.minuto ?? entity.minuto;
     await this.validateDuplicate(dto, partidoId, jugadorId, id);
     return AnotacionMapper.toResponseDto(await this.repository.save(AnotacionMapper.mergeEntity(entity, dto, partido, jugador)));
   }
@@ -91,7 +150,7 @@ export class AnotacionesService {
     }
   }
 
-  private async validatePlayerBelongsToMatch(partido: Partido, jugadorId: number): Promise<void> {
+  private async validatePlayerBelongsToMatch(partido: Partido, jugadorId: number): Promise<number> {
     const teamIds = [partido.equipoLocal?.id, partido.equipoVisitante?.id]
       .filter((id): id is number => id !== undefined && id !== null);
     if (!teamIds.length) {
@@ -103,9 +162,11 @@ export class AnotacionesService {
         jugador: { id: jugadorId },
         equipo: { id: In(teamIds) },
       },
+      relations: { equipo: true },
     });
     if (!activeContract) {
       throw new BadRequestException('El jugador debe pertenecer a uno de los equipos participantes del partido');
     }
+    return activeContract.equipo.id;
   }
 }

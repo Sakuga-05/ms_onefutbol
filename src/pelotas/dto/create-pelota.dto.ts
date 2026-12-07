@@ -2,5 +2,5 @@ import { IsInt, IsOptional, IsPositive, IsString, MaxLength } from 'class-valida
 export class CreatePelotaDto {
   @IsOptional() @IsString() @MaxLength(50) tipo?: string;
   @IsOptional() @IsString() @MaxLength(30) estado?: string;
-  @IsInt() @IsPositive() partidoId!: number;
+  @IsOptional() @IsInt() @IsPositive() partidoId?: number | null;
 }

@@ -14,9 +14,11 @@ export class PartidoMapper {
     equipoLocal: Equipo,
     equipoVisitante: Equipo,
   ): Partial<Partido> {
+    const estado = dto.estado ? dto.estado.trim().toUpperCase() : 'PROGRAMADO';
     return {
       fechaHora: new Date(dto.fechaHora),
-      estado: dto.estado ? dto.estado.trim().toUpperCase() : 'PROGRAMADO',
+      estado,
+      apuestasAbiertas: dto.apuestasAbiertas ?? estado === 'PROGRAMADO',
       descripcion: dto.descripcion?.trim() ?? null,
       escenario,
       fase,
@@ -41,6 +43,9 @@ export class PartidoMapper {
     if (dto.estado !== undefined) {
       entity.estado = dto.estado.trim().toUpperCase();
     }
+    if (dto.apuestasAbiertas !== undefined) {
+      entity.apuestasAbiertas = dto.apuestasAbiertas;
+    }
     if (dto.descripcion !== undefined) {
       entity.descripcion = dto.descripcion ? dto.descripcion.trim() : null;
     }
@@ -61,8 +66,10 @@ export class PartidoMapper {
           ? entity.fechaHora.toISOString()
           : String(entity.fechaHora),
       estado: entity.estado,
+      apuestasAbiertas: entity.apuestasAbiertas,
       descripcion: entity.descripcion,
       escenarioId: entity.escenario?.id,
+      pelotaId: entity.pelota?.id ?? null,
       faseId: entity.fase?.id ?? null,
       equipoLocalId: entity.equipoLocal?.id ?? null,
       equipoVisitanteId: entity.equipoVisitante?.id ?? null,

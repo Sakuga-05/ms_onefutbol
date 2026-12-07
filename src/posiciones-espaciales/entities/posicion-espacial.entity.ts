@@ -26,16 +26,16 @@ export class PosicionEspacial {
   momento!: Date;
 
   @ManyToOne(() => Jugador, (jugador) => jugador.posicionesEspaciales, {
-    nullable: false,
+    nullable: true,
     onDelete: 'NO ACTION',
   })
   @JoinColumn({ name: 'jugador_id' })
-  jugador!: Jugador;
+  jugador!: Jugador | null;
 
   @ManyToOne(() => Pelota, (pelota) => pelota.posicionesEspaciales, {
-    nullable: false,
+    nullable: true,
     onDelete: 'NO ACTION',
   })
   @JoinColumn({ name: 'pelota_id' })
-  pelota!: Pelota;
+  pelota!: Pelota | null;
 }

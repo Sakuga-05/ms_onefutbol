@@ -12,16 +12,25 @@ import { PelotasRepository } from './repositories/pelotas.repository';
 export class PelotasService {
   constructor(@InjectRepository(Pelota) private readonly repository: Repository<Pelota>, @InjectRepository(Partido) private readonly partidos: Repository<Partido>, private readonly custom: PelotasRepository) {}
   async create(dto: CreatePelotaDto): Promise<PelotaResponseDto> {
-    const partido = await this.findPartido(dto.partidoId);
-    await this.validateUniquePartido(dto.partidoId);
-    return PelotaMapper.toResponseDto(await this.repository.save(PelotaMapper.toEntity(dto, partido)));
+    const partido =
+      dto.partidoId == null ? null : await this.findPartido(dto.partidoId);
+    if (partido) await this.validateUniquePartido(partido.id);
+    const saved = await this.repository.save(
+      PelotaMapper.toEntity(dto, partido),
+    );
+    return PelotaMapper.toResponseDto(saved);
   }
   async findAll(): Promise<PelotaResponseDto[]> { return PelotaMapper.toResponseDtoList(await this.repository.find({ relations: { partido: true }, order: { id: 'ASC' } })); }
   async findOne(id: number): Promise<PelotaResponseDto> { return PelotaMapper.toResponseDto(await this.findPelota(id)); }
   async update(id: number, dto: UpdatePelotaDto): Promise<PelotaResponseDto> {
     const pelota = await this.findPelota(id);
-    const partido = dto.partidoId !== undefined ? await this.findPartido(dto.partidoId) : undefined;
-    if (dto.partidoId !== undefined) await this.validateUniquePartido(dto.partidoId, id);
+    const partido =
+      dto.partidoId === undefined
+        ? undefined
+        : dto.partidoId === null
+          ? null
+          : await this.findPartido(dto.partidoId);
+    if (partido) await this.validateUniquePartido(partido.id, id);
     return PelotaMapper.toResponseDto(await this.repository.save(PelotaMapper.mergeEntity(pelota, dto, partido)));
   }
   async remove(id: number): Promise<{ message: string }> {

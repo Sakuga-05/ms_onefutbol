@@ -4,6 +4,8 @@ export class ApuestaResponseDto {
   cuota!: number;
   pronostico!: string;
   gananciaPotencial!: number;
+  valorLiquidado!: number | null;
+  fechaLiquidacion!: string | null;
   estado!: string;
   fechaHora!: string;
   aficionadoId!: number;

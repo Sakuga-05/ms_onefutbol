@@ -27,7 +27,10 @@ export class AficionadosRepository {
     });
   }
 
-  async update(id: number, partial: Partial<Aficionado>): Promise<Aficionado | null> {
+  async update(
+    id: number,
+    partial: Partial<Aficionado>,
+  ): Promise<Aficionado | null> {
     await this.repository.update(id, partial);
     return this.findById(id);
   }
@@ -75,7 +78,9 @@ export class AficionadosRepository {
     });
   }
 
-  async findByNumeroDocumento(numeroDocumento: string): Promise<Aficionado | null> {
+  async findByNumeroDocumento(
+    numeroDocumento: string,
+  ): Promise<Aficionado | null> {
     return this.repository.findOne({
       where: { numeroDocumento },
     });
@@ -87,7 +92,23 @@ export class AficionadosRepository {
     });
   }
 
-  async existsByDocumento(numeroDocumento: string, excludeId?: number): Promise<boolean> {
+  async findActiveByEmail(
+    correoElectronico: string,
+    repository: Repository<Aficionado> = this.repository,
+  ): Promise<Aficionado | null> {
+    return repository
+      .createQueryBuilder('aficionado')
+      .where('LOWER(TRIM(aficionado.correoElectronico)) = :email', {
+        email: correoElectronico.trim().toLowerCase(),
+      })
+      .andWhere('aficionado.activo = :active', { active: true })
+      .getOne();
+  }
+
+  async existsByDocumento(
+    numeroDocumento: string,
+    excludeId?: number,
+  ): Promise<boolean> {
     const [row] = await this.dataSource.query(
       `SELECT 1
        FROM aficionados
@@ -99,7 +120,10 @@ export class AficionadosRepository {
     return Boolean(row);
   }
 
-  async existsByEmail(correoElectronico: string, excludeId?: number): Promise<boolean> {
+  async existsByEmail(
+    correoElectronico: string,
+    excludeId?: number,
+  ): Promise<boolean> {
     const [row] = await this.dataSource.query(
       `SELECT 1
        FROM aficionados
@@ -120,4 +144,3 @@ export class AficionadosRepository {
     return Boolean(row);
   }
 }
-

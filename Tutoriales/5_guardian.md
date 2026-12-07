@@ -9,7 +9,7 @@ Proteger la API de cine con un **Guard** de NestJS. Antes de que un controlador 
 3. Extrae el token sin modificarlo.
 4. Envía al microservicio de seguridad el token, la URL y el método HTTP solicitados.
 5. Si el microservicio responde `{ "allowed": true }`, Nest permite que la petición continúe.
-6. Si responde `{ "allowed": false }`, no responde o falla, Nest rechaza el acceso.
+6. Si responde `{ "allowed": false }`, Nest solo puede permitir una ruta de autoservicio de aficionado después de verificar en OneFutbol que el correo autenticado tiene un perfil activo; de lo contrario, rechaza el acceso.
 
 El guard no valida ni decodifica el JWT localmente. El microservicio de seguridad es la fuente de verdad para determinar si el token tiene permisos sobre la ruta solicitada.
 
@@ -31,10 +31,11 @@ Microservicio de seguridad
     ▼
 SecurityGuard
     ├── true  → Controller y Service
-    └── false → 403 Forbidden
+    └── false → perfil activo + ruta de autoservicio → Controller y Service
+              → cualquier otro caso → 403 Forbidden
 ```
 
-El guard se ejecuta antes de llegar al controlador; por eso un usuario sin permiso no puede ejecutar el CRUD ni los reportes.
+El guard se ejecuta antes de llegar al controlador. Las excepciones de autoservicio no permiten leer perfiles ajenos ni apuestas de otros aficionados; los servicios validan la propiedad del recurso.
 
 ---
 
@@ -78,11 +79,12 @@ Respuesta esperada del microservicio:
 
 ```json
 {
-  "allowed": true
+  "allowed": true,
+  "email": "persona@example.com"
 }
 ```
 
-Este contrato es interno y requiere el JWT del usuario. `ms_security` devuelve HTTP 200 tanto para permiso concedido como denegado; la decisión está en la propiedad `allowed`.
+Este contrato es interno y requiere el JWT del usuario. `ms_security` devuelve HTTP 200 tanto para permiso concedido como denegado; la decisión está en la propiedad `allowed`. `email` contiene el correo extraído del JWT verificado incluso si el permiso de rol se deniega; el backend puede usar esa identidad para comprobar rutas de autoservicio protegidas por un perfil asociado.
 
 ---
 
@@ -332,6 +334,10 @@ El guard enviará al servicio remoto:
 4. Solo la respuesta `{ allowed: true }` autoriza la solicitud.
 5. `false` se traduce en `403`; un token ausente o inválido, en `401`.
 6. Si el microservicio no está disponible, se responde `503` para no permitir accesos sin validar.
+7. Para las rutas de autoservicio de apuestas, OneFutbol puede permitir una
+   solicitud denegada por rol solo si el JWT validado contiene un correo que
+   corresponde a un perfil activo de aficionado; la propiedad del recurso se
+   vuelve a comprobar en el servicio.
 
 ---
 

@@ -1,5 +1,6 @@
 import {
   IsDateString,
+  IsBoolean,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -20,12 +21,20 @@ export class CreatePartidoDto {
   estado?: string;
 
   @IsOptional()
+  @IsBoolean()
+  apuestasAbiertas?: boolean;
+
+  @IsOptional()
   @IsString()
   descripcion?: string;
 
   @IsInt()
   @IsPositive()
   escenarioId!: number;
+
+  @IsInt()
+  @IsPositive()
+  pelotaId!: number;
 
   @IsInt()
   @IsPositive()

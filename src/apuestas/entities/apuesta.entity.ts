@@ -23,8 +23,14 @@ export class Apuesta {
   @Column({ length: 50 })
   pronostico!: string;
 
-  @Column({ name: 'ganancia_potencial', type: 'decimal', precision: 10, scale: 2 })
+  @Column({ name: 'ganancia_potencial', type: 'decimal', precision: 13, scale: 2 })
   gananciaPotencial!: number;
+
+  @Column({ name: 'valor_liquidado', type: 'decimal', precision: 13, scale: 2, nullable: true })
+  valorLiquidado!: number | null;
+
+  @Column({ name: 'fecha_liquidacion', type: 'datetime', nullable: true })
+  fechaLiquidacion!: Date | null;
 
   @Column({ length: 30, default: 'PENDIENTE' })
   estado!: string;

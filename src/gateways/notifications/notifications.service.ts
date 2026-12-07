@@ -3,9 +3,13 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import type { AnotacionResponseDto } from '../../anotaciones/dto/anotacion-response.dto';
 import type { Partido } from '../../partidos/entities/partido.entity';
+import type { ApuestaResponseDto } from '../../apuestas/dto/apuesta-response.dto';
 import {
   LiveNotification,
+  MatchLiveEvent,
   NotificationsGateway,
+  SocketPositionResult,
+  SocketPositionSubmission,
 } from './notifications.gateway';
 
 @Injectable()
@@ -18,6 +22,12 @@ export class NotificationsService {
   async notifyAnnotation(
     annotation: AnotacionResponseDto,
     jugador: { id: number; nombres: string; apellidos: string },
+    marcador?: {
+      equipoLocalId: number;
+      equipoVisitanteId: number;
+      golesLocal: number;
+      golesVisitante: number;
+    },
   ): Promise<void> {
     const jugadorNombre = `${jugador.nombres} ${jugador.apellidos}`;
     const notification: LiveNotification = {
@@ -27,9 +37,56 @@ export class NotificationsService {
       data: {
         anotacion: annotation,
         jugador: { id: jugador.id, nombre: jugadorNombre },
+        ...(marcador ? { marcador } : {}),
       },
     };
     await this.notifyMatchRecipients(annotation.partidoId, notification);
+    this.gateway.notifyMatchClients(annotation.partidoId, 'anotacion_creada', {
+      anotacion: annotation,
+      jugador: { id: jugador.id, nombre: jugadorNombre },
+      ...(marcador ? { marcador } : {}),
+    });
+
+    if (marcador) {
+      this.notifyMatchEvent(annotation.partidoId, 'marcador_actualizado', {
+        partidoId: annotation.partidoId,
+        ...marcador,
+      });
+    }
+  }
+
+  notifyMatchEvent(
+    partidoId: number,
+    event: MatchLiveEvent,
+    payload: object,
+  ): void {
+    this.gateway.notifyMatchClients(partidoId, event, payload);
+  }
+
+  registerPositionSubmissionHandler(
+    handler: (
+      payload: SocketPositionSubmission,
+    ) => Promise<SocketPositionResult>,
+  ): void {
+    this.gateway.registerPositionSubmissionHandler(handler);
+  }
+
+  notifyBetPlaced(apuesta: ApuestaResponseDto): void {
+    this.gateway.notifyAficionados([apuesta.aficionadoId], {
+      type: 'APUESTA_REGISTRADA',
+      partidoId: apuesta.partidoId,
+      message: `Tu apuesta #${apuesta.id} fue registrada`,
+      data: { apuesta },
+    });
+  }
+
+  notifyBetSettled(apuesta: ApuestaResponseDto): void {
+    this.gateway.notifyAficionados([apuesta.aficionadoId], {
+      type: 'APUESTA_LIQUIDADA',
+      partidoId: apuesta.partidoId,
+      message: `Tu apuesta #${apuesta.id} fue liquidada: ${apuesta.estado}`,
+      data: { apuesta },
+    });
   }
 
   async notifyMatchFinished(partido: Partido): Promise<void> {

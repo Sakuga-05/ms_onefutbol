@@ -7,7 +7,9 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Req,
 } from '@nestjs/common';
+import type { AuthenticatedRequest } from '../common/interfaces/authenticated-request.interface';
 import { CreateAficionadoDto } from './dto/create-aficionado.dto';
 import { UpdateAficionadoDto } from './dto/update-aficionado.dto';
 import { AficionadosService } from './aficionados.service';
@@ -24,6 +26,11 @@ export class AficionadosController {
   @Get()
   findAll() {
     return this.aficionadosService.findAll();
+  }
+
+  @Get('me')
+  findMe(@Req() request: AuthenticatedRequest) {
+    return this.aficionadosService.findMe(request.authenticatedEmail);
   }
 
   @Get(':id')
@@ -59,4 +66,3 @@ export class AficionadosController {
     return this.aficionadosService.remove(id);
   }
 }
-

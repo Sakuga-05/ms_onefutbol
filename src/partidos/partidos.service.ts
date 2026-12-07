@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { Escenario } from '../escenarios/entities/escenario.entity';
 import { CreatePartidoDto } from './dto/create-partido.dto';
 import { PartidoResponseDto } from './dto/partido-response.dto';
@@ -15,6 +15,9 @@ import { PartidosRepository } from './repositories/partidos.repository';
 import { Equipo } from '../equipos/entities/equipo.entity';
 import { Fase } from '../fases/entities/fase.entity';
 import { NotificationsService } from '../gateways/notifications/notifications.service';
+import { Pelota } from '../pelotas/entities/pelota.entity';
+import { ApuestasService } from '../apuestas/apuestas.service';
+import { isBettingOpen, isMatchCancelled } from './partido.rules';
 
 @Injectable()
 export class PartidosService {
@@ -29,6 +32,7 @@ export class PartidosService {
     private readonly fasesRepository: Repository<Fase>,
     private readonly customPartidosRepository: PartidosRepository,
     private readonly notifications: NotificationsService,
+    private readonly apuestasService: ApuestasService,
   ) {}
 
   async create(dto: CreatePartidoDto): Promise<PartidoResponseDto> {
@@ -49,9 +53,45 @@ export class PartidosService {
       equipoLocal,
       equipoVisitante,
     );
+    const newPartido = PartidoMapper.toEntity(
+      dto,
+      escenario,
+      fase,
+      equipoLocal,
+      equipoVisitante,
+    );
+    const bettingWindow = {
+      apuestasAbiertas: newPartido.apuestasAbiertas ?? false,
+      estado: newPartido.estado ?? 'PROGRAMADO',
+      fechaHora: newPartido.fechaHora ?? new Date(dto.fechaHora),
+    };
+    if (
+      dto.apuestasAbiertas === true &&
+      !isBettingOpen({ ...bettingWindow, apuestasAbiertas: true })
+    ) {
+      throw new ConflictException(
+        'Las apuestas solo pueden abrirse antes del inicio de un partido programado',
+      );
+    }
+    if (!isBettingOpen(bettingWindow)) {
+      newPartido.apuestasAbiertas = false;
+    }
 
-    const saved = await this.partidosRepository.save(
-      PartidoMapper.toEntity(dto, escenario, fase, equipoLocal, equipoVisitante),
+    const saved = await this.partidosRepository.manager.transaction(
+      async (manager) => {
+        const pelota = await this.findPelotaForAssignment(
+          manager,
+          dto.pelotaId,
+        );
+        const partido = await manager.save(
+          Partido,
+          newPartido,
+        );
+        pelota.partido = partido;
+        await manager.save(Pelota, pelota);
+        partido.pelota = pelota;
+        return partido;
+      },
     );
     if (this.hasFinalResult(saved)) {
       await this.notifications.notifyMatchFinished(saved);
@@ -61,7 +101,13 @@ export class PartidosService {
 
   async findAll(): Promise<PartidoResponseDto[]> {
     const partidos = await this.partidosRepository.find({
-      relations: { escenario: true, fase: true, equipoLocal: true, equipoVisitante: true },
+      relations: {
+        escenario: true,
+        fase: true,
+        equipoLocal: true,
+        equipoVisitante: true,
+        pelota: true,
+      },
       order: { fechaHora: 'ASC' },
     });
     return PartidoMapper.toResponseDtoList(partidos);
@@ -86,6 +132,16 @@ export class PartidosService {
   async update(id: number, dto: UpdatePartidoDto): Promise<PartidoResponseDto> {
     const partido = await this.findPartido(id);
     const hadFinalResult = this.hasFinalResult(partido);
+    if (
+      (dto.estado !== undefined ||
+        dto.golesLocal !== undefined ||
+        dto.golesVisitante !== undefined) &&
+      (await this.apuestasService.hasSettledBets(id))
+    ) {
+      throw new ConflictException(
+        'No se puede cambiar el estado o resultado después de liquidar apuestas',
+      );
+    }
     let escenario: Escenario | undefined = undefined;
 
     if (dto.escenarioId !== undefined) {
@@ -126,10 +182,59 @@ export class PartidosService {
         equipoVisitanteParticipante ?? null,
       );
     }
+    const nextBettingWindow = {
+      apuestasAbiertas: dto.apuestasAbiertas ?? partido.apuestasAbiertas,
+      estado: dto.estado ?? partido.estado,
+      fechaHora:
+        dto.fechaHora === undefined ? partido.fechaHora : new Date(dto.fechaHora),
+    };
+    if (
+      dto.apuestasAbiertas === true &&
+      nextBettingWindow.estado.trim().toUpperCase() === 'PROGRAMADO' &&
+      !isBettingOpen({ ...nextBettingWindow, apuestasAbiertas: true })
+    ) {
+      throw new ConflictException(
+        'Las apuestas solo pueden abrirse antes del inicio de un partido programado',
+      );
+    }
 
-    const saved = await this.partidosRepository.save(
-      PartidoMapper.mergeEntity(partido, dto, escenario, fase, equipoLocal, equipoVisitante),
+    const saved = await this.partidosRepository.manager.transaction(
+      async (manager) => {
+        const merged = PartidoMapper.mergeEntity(
+          partido,
+          dto,
+          escenario,
+          fase,
+          equipoLocal,
+          equipoVisitante,
+        );
+        if (!isBettingOpen(merged)) {
+          merged.apuestasAbiertas = false;
+        }
+        const updated = await manager.save(Partido, merged);
+
+        if (dto.pelotaId !== undefined) {
+          const pelota = await this.findPelotaForAssignment(
+            manager,
+            dto.pelotaId,
+            partido.id,
+          );
+          if (partido.pelota && partido.pelota.id !== pelota.id) {
+            partido.pelota.partido = null;
+            await manager.save(Pelota, partido.pelota);
+          }
+          pelota.partido = updated;
+          await manager.save(Pelota, pelota);
+          updated.pelota = pelota;
+        } else {
+          updated.pelota = partido.pelota;
+        }
+        return updated;
+      },
     );
+    if (isMatchCancelled(saved.estado) || this.hasFinalResult(saved)) {
+      await this.apuestasService.settleForMatch(saved.id);
+    }
     if (!hadFinalResult && this.hasFinalResult(saved)) {
       await this.notifications.notifyMatchFinished(saved);
     }
@@ -152,7 +257,13 @@ export class PartidosService {
   private async findPartido(id: number): Promise<Partido> {
     const partido = await this.partidosRepository.findOne({
       where: { id },
-      relations: { escenario: true, fase: true, equipoLocal: true, equipoVisitante: true },
+      relations: {
+        escenario: true,
+        fase: true,
+        equipoLocal: true,
+        equipoVisitante: true,
+        pelota: true,
+      },
     });
     if (!partido) {
       throw new NotFoundException(`No se encontró el partido con id ${id}`);
@@ -178,6 +289,27 @@ export class PartidosService {
     const equipo = await this.equiposRepository.findOneBy({ id });
     if (!equipo) throw new NotFoundException(`No se encontró el equipo con id ${id}`);
     return equipo;
+  }
+
+  private async findPelotaForAssignment(
+    manager: EntityManager,
+    pelotaId: number,
+    partidoId?: number,
+  ): Promise<Pelota> {
+    const pelota = await manager.findOne(Pelota, {
+      where: { id: pelotaId },
+      relations: { partido: true },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!pelota) {
+      throw new NotFoundException(`No se encontró la pelota con id ${pelotaId}`);
+    }
+    if (pelota.partido && pelota.partido.id !== partidoId) {
+      throw new ConflictException(
+        'La pelota ya está asignada a otro partido',
+      );
+    }
+    return pelota;
   }
 
   private validateFinishedResult(

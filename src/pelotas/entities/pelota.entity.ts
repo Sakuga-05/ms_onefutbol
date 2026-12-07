@@ -21,11 +21,11 @@ export class Pelota {
   estado!: string | null;
 
   @OneToOne(() => Partido, (partido) => partido.pelota, {
-    nullable: false,
-    onDelete: 'NO ACTION',
+    nullable: true,
+    onDelete: 'SET NULL',
   })
   @JoinColumn({ name: 'partido_id' })
-  partido!: Partido;
+  partido!: Partido | null;
 
   @OneToMany(() => PosicionEspacial, (posicion) => posicion.pelota)
   posicionesEspaciales?: PosicionEspacial[];

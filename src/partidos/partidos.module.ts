@@ -8,11 +8,13 @@ import { Partido } from './entities/partido.entity';
 import { PartidosController } from './partidos.controller';
 import { PartidosRepository } from './repositories/partidos.repository';
 import { PartidosService } from './partidos.service';
+import { ApuestasModule } from '../apuestas/apuestas.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Partido, Escenario, Equipo, Fase]),
     NotificationsModule,
+    ApuestasModule,
   ],
   controllers: [PartidosController],
   providers: [PartidosService, PartidosRepository],

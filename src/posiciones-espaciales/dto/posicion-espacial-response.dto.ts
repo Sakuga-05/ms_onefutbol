@@ -4,6 +4,6 @@ export class PosicionEspacialResponseDto {
   y!: string;
   z!: string | null;
   momento!: string;
-  jugadorId!: number;
-  pelotaId!: number;
+  jugadorId!: number | null;
+  pelotaId!: number | null;
 }
