@@ -68,8 +68,24 @@ export class EscenariosService {
     return escenario.partidos ?? [];
   }
 
+  async findTorneos(id: number) {
+    const escenario = await this.customEscenariosRepository.findWithTorneos(id);
+    if (!escenario) throw new NotFoundException(`No se encontró el escenario con id ${id}`);
+    return escenario.escenariosTorneos ?? [];
+  }
+
   async update(id: number, dto: UpdateEscenarioDto): Promise<EscenarioResponseDto> {
     const escenario = await this.findEscenario(id);
+    if (dto.activo === false) {
+      const { hasPartidos } =
+        await this.customEscenariosRepository.hasDependencies(id);
+      if (hasPartidos) {
+        throw new ConflictException(
+          'No se puede desactivar un escenario que tenga partidos asociados',
+        );
+      }
+    }
+
     if (dto.nombre !== undefined) {
       await this.validateUniqueName(dto.nombre, id);
     }

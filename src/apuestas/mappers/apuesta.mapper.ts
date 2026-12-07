@@ -71,7 +71,7 @@ export class ApuestaMapper {
           : String(entity.fechaHora),
       aficionadoId: entity.aficionado?.id,
       partidoId: entity.partido?.id,
-      metodoPagoAficionadoId: entity.metodoPagoAficionado?.id,
+      metodoPagoAficionadoId: entity.metodoPagoAficionado?.id ?? null,
     };
   }
 

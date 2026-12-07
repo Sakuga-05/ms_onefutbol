@@ -1,8 +1,4 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Aficionado } from '../aficionados/entities/aficionado.entity';
@@ -12,7 +8,6 @@ import { MetodoPagoAficionadoResponseDto } from './dto/metodo-pago-aficionado-re
 import { UpdateMetodoPagoAficionadoDto } from './dto/update-metodo-pago-aficionado.dto';
 import { MetodoPagoAficionado } from './entities/metodo-pago-aficionado.entity';
 import { MetodoPagoAficionadoMapper } from './mappers/metodo-pago-aficionado.mapper';
-import { MetodosPagoAficionadosRepository } from './repositories/metodos-pago-aficionados.repository';
 
 @Injectable()
 export class MetodosPagoAficionadosService {
@@ -23,7 +18,6 @@ export class MetodosPagoAficionadosService {
     private readonly aficionadosRepository: Repository<Aficionado>,
     @InjectRepository(MetodoPago)
     private readonly metodosPagoRepository: Repository<MetodoPago>,
-    private readonly customMetodosPagoAficionadosRepository: MetodosPagoAficionadosRepository,
   ) {}
 
   async create(
@@ -82,12 +76,6 @@ export class MetodosPagoAficionadosService {
 
   async remove(id: number): Promise<{ message: string }> {
     const metodoAficionado = await this.findMetodoAficionado(id);
-    if (await this.customMetodosPagoAficionadosRepository.hasApuestas(id)) {
-      throw new ConflictException(
-        'No se puede eliminar un método de pago de aficionado que tenga apuestas asociadas',
-      );
-    }
-
     await this.metodosPagoAficionadosRepository.remove(metodoAficionado);
     return {
       message: `Método de pago de aficionado #${id} eliminado correctamente`,

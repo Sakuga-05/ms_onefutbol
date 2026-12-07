@@ -60,14 +60,5 @@ export class MetodosPagoAficionadosRepository {
       order: { id: 'ASC' },
     });
   }
-
-  // Comprobar si tiene apuestas asociadas antes de eliminar
-  async hasApuestas(id: number): Promise<boolean> {
-    const [row] = await this.dataSource.query(
-      `SELECT 1 FROM apuestas WHERE metodo_pago_aficionado_id = ? LIMIT 1`,
-      [id],
-    );
-    return Boolean(row);
-  }
 }
 

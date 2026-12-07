@@ -46,6 +46,11 @@ export class EscenariosController {
     return this.escenariosService.findPartidos(id);
   }
 
+  @Get(':id/torneos')
+  findTorneos(@Param('id', ParseIntPipe) id: number) {
+    return this.escenariosService.findTorneos(id);
+  }
+
   @Patch(':id')
   update(
     @Param('id', ParseIntPipe) id: number,

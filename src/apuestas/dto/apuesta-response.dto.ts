@@ -10,6 +10,6 @@ export class ApuestaResponseDto {
   fechaHora!: string;
   aficionadoId!: number;
   partidoId!: number;
-  metodoPagoAficionadoId!: number;
+  metodoPagoAficionadoId!: number | null;
 }
 

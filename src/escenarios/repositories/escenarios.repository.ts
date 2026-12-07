@@ -70,6 +70,19 @@ export class EscenariosRepository {
     });
   }
 
+  async findWithTorneos(id: number): Promise<Escenario | null> {
+    return this.repository.findOne({
+      where: { id },
+      relations: {
+        escenariosTorneos: {
+          torneo: {
+            deporte: true,
+          },
+        },
+      },
+    });
+  }
+
   // Validación de nombre único
   async existsByName(nombre: string, excludeId?: number): Promise<boolean> {
     const [row] = await this.dataSource.query(

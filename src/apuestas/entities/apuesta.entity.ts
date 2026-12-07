@@ -59,11 +59,11 @@ export class Apuesta {
     () => MetodoPagoAficionado,
     (metodoAficionado) => metodoAficionado.apuestas,
     {
-      nullable: false,
-      onDelete: 'NO ACTION',
+      nullable: true,
+      onDelete: 'SET NULL',
     },
   )
   @JoinColumn({ name: 'metodo_pago_aficionado_id' })
-  metodoPagoAficionado!: MetodoPagoAficionado;
+  metodoPagoAficionado!: MetodoPagoAficionado | null;
 }
 
