@@ -11,6 +11,6 @@ import { AficionadosEquiposService } from './aficionados-equipos.service';
   imports: [TypeOrmModule.forFeature([AficionadoEquipo, Aficionado, Equipo])],
   controllers: [AficionadosEquiposController],
   providers: [AficionadosEquiposService, AficionadosEquiposRepository],
-  exports: [TypeOrmModule, AficionadosEquiposRepository],
+  exports: [TypeOrmModule, AficionadosEquiposRepository, AficionadosEquiposService],
 })
 export class AficionadosEquiposModule {}

@@ -6,9 +6,13 @@ import { Equipo } from './entities/equipo.entity';
 import { EquiposController } from './equipos.controller';
 import { EquiposRepository } from './repositories/equipos.repository';
 import { EquiposService } from './equipos.service';
+import { AficionadosEquiposModule } from '../aficionados-equipos/aficionados-equipos.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Equipo, EquipoDeporte, Contrato])],
+  imports: [
+    TypeOrmModule.forFeature([Equipo, EquipoDeporte, Contrato]),
+    AficionadosEquiposModule,
+  ],
   controllers: [EquiposController],
   providers: [EquiposService, EquiposRepository],
   exports: [EquiposService, EquiposRepository],

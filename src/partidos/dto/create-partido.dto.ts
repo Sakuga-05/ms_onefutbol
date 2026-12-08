@@ -25,6 +25,10 @@ export class CreatePartidoDto {
   apuestasAbiertas?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  ventaEntradasAbierta?: boolean;
+
+  @IsOptional()
   @IsString()
   descripcion?: string;
 

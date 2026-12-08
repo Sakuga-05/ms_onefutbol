@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { EpaycoService } from './epayco.service';
 import { Aficionado } from '../aficionados/entities/aficionado.entity';
 import { Localidad } from '../localidades/entities/localidad.entity';
 import { Partido } from '../partidos/entities/partido.entity';
@@ -11,8 +12,7 @@ import { BoletosService } from './boletos.service';
 @Module({
   imports: [TypeOrmModule.forFeature([Boleto, Aficionado, Partido, Localidad])],
   controllers: [BoletosController],
-  providers: [BoletosService, BoletosRepository],
+  providers: [BoletosService, BoletosRepository, EpaycoService],
   exports: [BoletosService, BoletosRepository],
 })
 export class BoletosModule {}
-

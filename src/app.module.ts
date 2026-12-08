@@ -30,6 +30,7 @@ import { InscripcionesModule } from './inscripciones/inscripciones.module';
 import { TorneosModule } from './torneos/torneos.module';
 import { NotificationsModule } from './gateways/notifications/notifications.module';
 import { SecurityGuard } from './common/guards/security.guard';
+import { RegistroPerfilesModule } from './registro-perfiles/registro-perfiles.module';
 
 @Module({
   imports: [
@@ -74,6 +75,7 @@ import { SecurityGuard } from './common/guards/security.guard';
     FasesModule,
     GruposModule,
     FinalesModule,
+    RegistroPerfilesModule,
   ],
   providers: [
     {

@@ -5,9 +5,10 @@ import { AficionadosController } from './aficionados.controller';
 import { AficionadosRepository } from './repositories/aficionados.repository';
 import { AficionadosService } from './aficionados.service';
 import { ACTIVE_AFICIONADO_LOOKUP } from './active-aficionado-lookup.interface';
+import { AficionadosEquiposModule } from '../aficionados-equipos/aficionados-equipos.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Aficionado])],
+  imports: [TypeOrmModule.forFeature([Aficionado]), AficionadosEquiposModule],
   controllers: [AficionadosController],
   providers: [
     AficionadosService,

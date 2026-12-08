@@ -38,6 +38,14 @@ export class SecurityGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<Request>();
+    if (
+      request.method.toUpperCase() === 'POST' &&
+      this.getPermissionUrl(request.path) ===
+        '/api/boletos/epayco/confirmacion'
+    ) {
+      return true;
+    }
+
     const token = this.extractBearerToken(request.headers.authorization);
     const securityBaseUrl = this.configService
       .get<string>('MS_SECURITY')
@@ -102,6 +110,15 @@ export class SecurityGuard implements CanActivate {
         ? response.data.email.trim().toLowerCase()
         : '';
     if (!response.data.allowed && authenticatedEmail) {
+      if (
+        request.method.toUpperCase() === 'POST' &&
+        this.getPermissionUrl(request.path) === '/api/perfiles/registro'
+      ) {
+        (request as AuthenticatedRequest).authenticatedEmail =
+          authenticatedEmail;
+        return true;
+      }
+
       const aficionado =
         await this.aficionadosRepository.findActiveByEmail(authenticatedEmail);
       if (aficionado && this.canUseAficionadoRoutes(request, aficionado.id)) {
@@ -159,14 +176,35 @@ export class SecurityGuard implements CanActivate {
       method === 'GET' &&
       [
         '/api/aficionados/me',
+        '/api/aficionados/me/equipos',
         '/api/apuestas/disponibles',
         '/api/partidos',
         '/api/equipos',
+        '/api/boletos/partidos-disponibles',
+        '/api/boletos/mis-boletos',
       ].includes(path)
     ) {
       return true;
     }
     if (method === 'POST' && path === '/api/apuestas') {
+      return true;
+    }
+    if (method === 'POST' && path === '/api/aficionados/me/equipos') {
+      return true;
+    }
+    if (method === 'POST' && path === '/api/boletos/compras') {
+      return true;
+    }
+    if (
+      method === 'GET' &&
+      /^\/api\/boletos\/partidos\/\d+\/localidades-disponibles$/.test(path)
+    ) {
+      return true;
+    }
+    if (
+      method === 'DELETE' &&
+      /^\/api\/aficionados\/me\/equipos\/\d+$/.test(path)
+    ) {
       return true;
     }
 

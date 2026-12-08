@@ -3,6 +3,7 @@ export class PartidoResponseDto {
   fechaHora!: string;
   estado!: string;
   apuestasAbiertas!: boolean;
+  ventaEntradasAbierta!: boolean;
   descripcion!: string | null;
   escenarioId!: number;
   pelotaId!: number | null;

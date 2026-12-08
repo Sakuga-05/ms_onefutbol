@@ -19,6 +19,7 @@ export class PartidoMapper {
       fechaHora: new Date(dto.fechaHora),
       estado,
       apuestasAbiertas: dto.apuestasAbiertas ?? estado === 'PROGRAMADO',
+      ventaEntradasAbierta: dto.ventaEntradasAbierta ?? false,
       descripcion: dto.descripcion?.trim() ?? null,
       escenario,
       fase,
@@ -46,6 +47,9 @@ export class PartidoMapper {
     if (dto.apuestasAbiertas !== undefined) {
       entity.apuestasAbiertas = dto.apuestasAbiertas;
     }
+    if (dto.ventaEntradasAbierta !== undefined) {
+      entity.ventaEntradasAbierta = dto.ventaEntradasAbierta;
+    }
     if (dto.descripcion !== undefined) {
       entity.descripcion = dto.descripcion ? dto.descripcion.trim() : null;
     }
@@ -54,7 +58,8 @@ export class PartidoMapper {
     if (equipoLocal !== undefined) entity.equipoLocal = equipoLocal;
     if (equipoVisitante !== undefined) entity.equipoVisitante = equipoVisitante;
     if (dto.golesLocal !== undefined) entity.golesLocal = dto.golesLocal;
-    if (dto.golesVisitante !== undefined) entity.golesVisitante = dto.golesVisitante;
+    if (dto.golesVisitante !== undefined)
+      entity.golesVisitante = dto.golesVisitante;
     return entity;
   }
 
@@ -67,6 +72,7 @@ export class PartidoMapper {
           : String(entity.fechaHora),
       estado: entity.estado,
       apuestasAbiertas: entity.apuestasAbiertas,
+      ventaEntradasAbierta: entity.ventaEntradasAbierta,
       descripcion: entity.descripcion,
       escenarioId: entity.escenario?.id,
       pelotaId: entity.pelota?.id ?? null,

@@ -42,6 +42,11 @@ export class EquiposController {
     return this.equiposService.findJugadores(id);
   }
 
+  @Get(':id/aficionados')
+  findAficionados(@Param('id', ParseIntPipe) id: number) {
+    return this.equiposService.findAficionados(id);
+  }
+
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.equiposService.findOne(id);

@@ -17,6 +17,7 @@ import { Equipo } from './entities/equipo.entity';
 import { EquipoMapper } from './mappers/equipo.mapper';
 import { EquiposRepository } from './repositories/equipos.repository';
 import { escudoPath } from './upload/escudo-upload.config';
+import { AficionadosEquiposService } from '../aficionados-equipos/aficionados-equipos.service';
 
 export interface UploadedShield {
   filename: string;
@@ -32,6 +33,7 @@ export class EquiposService {
     @InjectRepository(Contrato)
     private readonly contratosRepository: Repository<Contrato>,
     private readonly customEquiposRepository: EquiposRepository,
+    private readonly aficionadosEquiposService: AficionadosEquiposService,
   ) {}
 
   async create(dto: CreateEquipoDto, file?: UploadedShield): Promise<EquipoResponseDto> {
@@ -72,6 +74,11 @@ export class EquiposService {
       order: { activo: 'DESC', fechaInicio: 'DESC' },
     });
     return ContratoMapper.toResponseDtoList(contratos);
+  }
+
+  async findAficionados(id: number) {
+    await this.findEquipo(id);
+    return this.aficionadosEquiposService.findAficionadosByEquipo(id);
   }
 
   async update(id: number, dto: UpdateEquipoDto, file?: UploadedShield): Promise<EquipoResponseDto> {

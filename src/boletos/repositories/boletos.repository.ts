@@ -2,6 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { Boleto } from '../entities/boleto.entity';
+import {
+  BOLETO_ESTADO_COMPRADO,
+  BOLETO_ESTADO_PAGO_EXPIRADO,
+  BOLETO_ESTADO_PENDIENTE_PAGO,
+  BOLETO_PENDING_PAYMENT_TTL_MINUTES,
+} from '../boleto.rules';
+import { LocalidadDisponibleDto } from '../dto/localidad-disponible.dto';
 
 @Injectable()
 export class BoletosRepository {
@@ -71,11 +78,22 @@ export class BoletosRepository {
     return this.repository.find({
       where: { aficionado: { id: aficionadoId } },
       relations: {
+        aficionado: true,
         partido: true,
         localidad: true,
       },
       order: { fechaCompra: 'DESC' },
     });
+  }
+
+  async expireStalePendingPayments(): Promise<void> {
+    await this.dataSource.query(
+      `UPDATE boletos
+       SET estado = ?
+       WHERE estado = ?
+         AND fecha_compra <= DATE_SUB(NOW(), INTERVAL ${BOLETO_PENDING_PAYMENT_TTL_MINUTES} MINUTE)`,
+      [BOLETO_ESTADO_PAGO_EXPIRADO, BOLETO_ESTADO_PENDIENTE_PAGO],
+    );
   }
 
   // Boletos por partido
@@ -100,6 +118,47 @@ export class BoletosRepository {
       },
       order: { id: 'ASC' },
     });
+  }
+
+  async findAvailableLocalidades(
+    partidoId: number,
+  ): Promise<LocalidadDisponibleDto[]> {
+    const rows = await this.dataSource.query(
+      `SELECT
+         l.id,
+         l.nombre,
+         l.descripcion,
+         l.capacidad,
+         l.precio_base AS precioBase,
+         l.capacidad - COUNT(b.id) AS disponibles
+       FROM localidades l
+       INNER JOIN partidos p
+         ON p.escenario_id = l.escenario_id AND p.id = ?
+       LEFT JOIN boletos b
+         ON b.partido_id = p.id
+        AND b.localidad_id = l.id
+        AND (
+          b.estado = ?
+          OR (
+            b.estado = ?
+            AND b.fecha_compra > DATE_SUB(NOW(), INTERVAL ${BOLETO_PENDING_PAYMENT_TTL_MINUTES} MINUTE)
+          )
+        )
+       WHERE l.activa = 1
+       GROUP BY l.id, l.nombre, l.descripcion, l.capacidad, l.precio_base
+       HAVING COUNT(b.id) < l.capacidad
+       ORDER BY l.id ASC`,
+      [partidoId, BOLETO_ESTADO_COMPRADO, BOLETO_ESTADO_PENDIENTE_PAGO],
+    );
+
+    return rows.map((row: Record<string, unknown>) => ({
+      id: Number(row.id),
+      nombre: String(row.nombre),
+      descripcion: typeof row.descripcion === 'string' ? row.descripcion : null,
+      capacidad: Number(row.capacidad),
+      disponibles: Number(row.disponibles),
+      precioBase: Number(row.precioBase),
+    }));
   }
 
   // Comprobar si ya existe un código de boleto
@@ -131,4 +190,3 @@ export class BoletosRepository {
     return Boolean(row);
   }
 }
-

@@ -29,6 +29,38 @@ export class Boleto {
   @Column({ type: 'varchar', length: 20, nullable: true })
   asiento!: string | null;
 
+  @Column({
+    name: 'epayco_session_id',
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+  })
+  epaycoSessionId!: string | null;
+
+  @Column({
+    name: 'epayco_reference',
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+  })
+  epaycoReference!: string | null;
+
+  @Column({
+    name: 'epayco_transaction_id',
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+  })
+  epaycoTransactionId!: string | null;
+
+  @Column({
+    name: 'epayco_franchise',
+    type: 'varchar',
+    length: 30,
+    nullable: true,
+  })
+  epaycoFranchise!: string | null;
+
   // Pertenece a un único Aficionado (N:1)
   @ManyToOne(() => Aficionado, (aficionado) => aficionado.boletos, {
     nullable: false,

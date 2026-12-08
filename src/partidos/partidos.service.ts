@@ -17,7 +17,11 @@ import { Fase } from '../fases/entities/fase.entity';
 import { NotificationsService } from '../gateways/notifications/notifications.service';
 import { Pelota } from '../pelotas/entities/pelota.entity';
 import { ApuestasService } from '../apuestas/apuestas.service';
-import { isBettingOpen, isMatchCancelled } from './partido.rules';
+import {
+  isBettingOpen,
+  isMatchCancelled,
+  isTicketSaleOpen,
+} from './partido.rules';
 
 @Injectable()
 export class PartidosService {
@@ -39,12 +43,16 @@ export class PartidosService {
     const escenario = await this.findEscenario(dto.escenarioId);
     const fase = await this.findFase(dto.faseId);
     if (dto.equipoLocalId === dto.equipoVisitanteId) {
-      throw new ConflictException('Un equipo no puede competir contra sí mismo');
+      throw new ConflictException(
+        'Un equipo no puede competir contra sí mismo',
+      );
     }
     const equipoLocal = await this.findEquipo(dto.equipoLocalId);
     const equipoVisitante = await this.findEquipo(dto.equipoVisitanteId);
     if (!equipoLocal.activo || !equipoVisitante.activo) {
-      throw new ConflictException('Los equipos participantes deben estar activos');
+      throw new ConflictException(
+        'Los equipos participantes deben estar activos',
+      );
     }
     this.validateFinishedResult(
       dto.estado ?? 'PROGRAMADO',
@@ -76,6 +84,25 @@ export class PartidosService {
     if (!isBettingOpen(bettingWindow)) {
       newPartido.apuestasAbiertas = false;
     }
+    const ticketSaleWindow = {
+      ventaEntradasAbierta: newPartido.ventaEntradasAbierta ?? false,
+      estado: newPartido.estado ?? 'PROGRAMADO',
+      fechaHora: newPartido.fechaHora ?? new Date(dto.fechaHora),
+    };
+    if (
+      dto.ventaEntradasAbierta === true &&
+      !isTicketSaleOpen({
+        ...ticketSaleWindow,
+        ventaEntradasAbierta: true,
+      })
+    ) {
+      throw new ConflictException(
+        'La venta de entradas solo puede abrirse antes del inicio de un partido programado',
+      );
+    }
+    if (!isTicketSaleOpen(ticketSaleWindow)) {
+      newPartido.ventaEntradasAbierta = false;
+    }
 
     const saved = await this.partidosRepository.manager.transaction(
       async (manager) => {
@@ -83,10 +110,7 @@ export class PartidosService {
           manager,
           dto.pelotaId,
         );
-        const partido = await manager.save(
-          Partido,
-          newPartido,
-        );
+        const partido = await manager.save(Partido, newPartido);
         pelota.partido = partido;
         await manager.save(Pelota, pelota);
         partido.pelota = pelota;
@@ -119,13 +143,15 @@ export class PartidosService {
 
   async findBoletos(id: number) {
     const partido = await this.customPartidosRepository.findWithBoletos(id);
-    if (!partido) throw new NotFoundException(`No se encontró el partido con id ${id}`);
+    if (!partido)
+      throw new NotFoundException(`No se encontró el partido con id ${id}`);
     return partido.boletos ?? [];
   }
 
   async findApuestas(id: number) {
     const partido = await this.customPartidosRepository.findWithApuestas(id);
-    if (!partido) throw new NotFoundException(`No se encontró el partido con id ${id}`);
+    if (!partido)
+      throw new NotFoundException(`No se encontró el partido con id ${id}`);
     return partido.apuestas ?? [];
   }
 
@@ -150,22 +176,28 @@ export class PartidosService {
     let fase: Fase | undefined;
     if (dto.faseId !== undefined) fase = await this.findFase(dto.faseId);
     let equipoLocal: Equipo | undefined;
-    if (dto.equipoLocalId !== undefined) equipoLocal = await this.findEquipo(dto.equipoLocalId);
+    if (dto.equipoLocalId !== undefined)
+      equipoLocal = await this.findEquipo(dto.equipoLocalId);
     let equipoVisitante: Equipo | undefined;
-    if (dto.equipoVisitanteId !== undefined) equipoVisitante = await this.findEquipo(dto.equipoVisitanteId);
+    if (dto.equipoVisitanteId !== undefined)
+      equipoVisitante = await this.findEquipo(dto.equipoVisitanteId);
     const localId = equipoLocal?.id ?? partido.equipoLocal?.id;
     const visitanteId = equipoVisitante?.id ?? partido.equipoVisitante?.id;
     if (localId && visitanteId && localId === visitanteId) {
-      throw new ConflictException('Un equipo no puede competir contra sí mismo');
+      throw new ConflictException(
+        'Un equipo no puede competir contra sí mismo',
+      );
     }
     const equipoLocalParticipante = equipoLocal ?? partido.equipoLocal;
     const equipoVisitanteParticipante =
       equipoVisitante ?? partido.equipoVisitante;
     if (
-      equipoLocalParticipante && !equipoLocalParticipante.activo ||
-      equipoVisitanteParticipante && !equipoVisitanteParticipante.activo
+      (equipoLocalParticipante && !equipoLocalParticipante.activo) ||
+      (equipoVisitanteParticipante && !equipoVisitanteParticipante.activo)
     ) {
-      throw new ConflictException('Los equipos participantes deben estar activos');
+      throw new ConflictException(
+        'Los equipos participantes deben estar activos',
+      );
     }
     if (
       dto.estado !== undefined ||
@@ -186,7 +218,9 @@ export class PartidosService {
       apuestasAbiertas: dto.apuestasAbiertas ?? partido.apuestasAbiertas,
       estado: dto.estado ?? partido.estado,
       fechaHora:
-        dto.fechaHora === undefined ? partido.fechaHora : new Date(dto.fechaHora),
+        dto.fechaHora === undefined
+          ? partido.fechaHora
+          : new Date(dto.fechaHora),
     };
     if (
       dto.apuestasAbiertas === true &&
@@ -195,6 +229,17 @@ export class PartidosService {
     ) {
       throw new ConflictException(
         'Las apuestas solo pueden abrirse antes del inicio de un partido programado',
+      );
+    }
+    if (
+      dto.ventaEntradasAbierta === true &&
+      !isTicketSaleOpen({
+        ...nextBettingWindow,
+        ventaEntradasAbierta: true,
+      })
+    ) {
+      throw new ConflictException(
+        'La venta de entradas solo puede abrirse antes del inicio de un partido programado',
       );
     }
 
@@ -210,6 +255,9 @@ export class PartidosService {
         );
         if (!isBettingOpen(merged)) {
           merged.apuestasAbiertas = false;
+        }
+        if (!isTicketSaleOpen(merged)) {
+          merged.ventaEntradasAbierta = false;
         }
         const updated = await manager.save(Partido, merged);
 
@@ -281,13 +329,15 @@ export class PartidosService {
 
   private async findFase(id: number): Promise<Fase> {
     const fase = await this.fasesRepository.findOneBy({ id });
-    if (!fase) throw new NotFoundException(`No se encontró la fase con id ${id}`);
+    if (!fase)
+      throw new NotFoundException(`No se encontró la fase con id ${id}`);
     return fase;
   }
 
   private async findEquipo(id: number): Promise<Equipo> {
     const equipo = await this.equiposRepository.findOneBy({ id });
-    if (!equipo) throw new NotFoundException(`No se encontró el equipo con id ${id}`);
+    if (!equipo)
+      throw new NotFoundException(`No se encontró el equipo con id ${id}`);
     return equipo;
   }
 
@@ -302,12 +352,12 @@ export class PartidosService {
       lock: { mode: 'pessimistic_write' },
     });
     if (!pelota) {
-      throw new NotFoundException(`No se encontró la pelota con id ${pelotaId}`);
+      throw new NotFoundException(
+        `No se encontró la pelota con id ${pelotaId}`,
+      );
     }
     if (pelota.partido && pelota.partido.id !== partidoId) {
-      throw new ConflictException(
-        'La pelota ya está asignada a otro partido',
-      );
+      throw new ConflictException('La pelota ya está asignada a otro partido');
     }
     return pelota;
   }

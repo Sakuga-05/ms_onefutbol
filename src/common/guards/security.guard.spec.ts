@@ -18,7 +18,9 @@ interface PermissionValidationResponse {
 describe('SecurityGuard', () => {
   let guard: SecurityGuard;
   const aficionadosRepository = {
-    findActiveByEmail: jest.fn(),
+    findActiveByEmail: jest.fn<
+      (email: string) => Promise<{ id: number } | null>
+    >(),
   };
 
   const createContext = (
@@ -53,6 +55,7 @@ describe('SecurityGuard', () => {
 
   beforeEach(() => {
     jest.restoreAllMocks();
+    aficionadosRepository.findActiveByEmail.mockClear();
     aficionadosRepository.findActiveByEmail.mockResolvedValue(null);
     guard = new SecurityGuard(
       new ConfigService({ MS_SECURITY: 'http://localhost:8181/' }),
@@ -115,6 +118,53 @@ describe('SecurityGuard', () => {
     expect(aficionadosRepository.findActiveByEmail).toHaveBeenCalledWith(
       'fan@example.com',
     );
+    expect(context.switchToHttp().getRequest()).toMatchObject({
+      authenticatedEmail: 'fan@example.com',
+    });
+  });
+
+  it('allows an authenticated account without a profile to submit its profile registration', async () => {
+    jest
+      .spyOn(axios, 'post')
+      .mockResolvedValue(permissionResponse(false, 'NewUser@Example.com'));
+    const context = createContext(
+      'http',
+      'Bearer test-token',
+      '/perfiles/registro',
+      'POST',
+    );
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+
+    expect(aficionadosRepository.findActiveByEmail).not.toHaveBeenCalled();
+    expect(context.switchToHttp().getRequest()).toMatchObject({
+      authenticatedEmail: 'newuser@example.com',
+    });
+  });
+
+  it.each([
+    ['GET', '/aficionados/me'],
+    ['GET', '/aficionados/me/equipos'],
+    ['POST', '/aficionados/me/equipos'],
+    ['DELETE', '/aficionados/me/equipos/42'],
+    ['GET', '/apuestas/disponibles'],
+    ['GET', '/apuestas/aficionado/17'],
+    ['POST', '/apuestas'],
+    ['GET', '/partidos'],
+    ['GET', '/equipos'],
+    ['GET', '/boletos/partidos-disponibles'],
+    ['GET', '/boletos/mis-boletos'],
+    ['GET', '/boletos/partidos/42/localidades-disponibles'],
+    ['POST', '/boletos/compras'],
+  ])('allows active-fan self-service %s %s without a role permission', async (method, path) => {
+    jest
+      .spyOn(axios, 'post')
+      .mockResolvedValue(permissionResponse(false, 'Fan@Example.com'));
+    aficionadosRepository.findActiveByEmail.mockResolvedValue({ id: 17 });
+    const context = createContext('http', 'Bearer test-token', path, method);
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+
     expect(context.switchToHttp().getRequest()).toMatchObject({
       authenticatedEmail: 'fan@example.com',
     });

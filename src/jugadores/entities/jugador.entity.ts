@@ -23,6 +23,15 @@ export class Jugador {
   @Column({ type: 'varchar', length: 30, unique: true })
   identificacion!: string;
 
+  @Column({
+    name: 'correo_electronico',
+    type: 'varchar',
+    length: 150,
+    nullable: true,
+    unique: true,
+  })
+  correoElectronico!: string | null;
+
   @Column({ name: 'numero_camiseta', type: 'int' })
   numeroCamiseta!: number;
 
