@@ -1,0 +1,12 @@
+node_modules
+dist
+uploads
+coverage
+.git
+.gitignore
+.idea
+.vscode
+.env
+.env.*
+*.log
+*.tsbuildinfo

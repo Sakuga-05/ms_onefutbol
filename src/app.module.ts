@@ -46,6 +46,8 @@ import { RegistroPerfilesModule } from './registro-perfiles/registro-perfiles.mo
         password: configService.get<string>('DB_PASS'),
         database: configService.get<string>('DB_NAME'),
         entities: [__dirname + '/**/*.entity{.ts,.js}'],
+        migrations: [__dirname + '/migrations/*{.ts,.js}'],
+        migrationsRun: configService.get<string>('DB_MIGRATIONS_RUN') === 'true',
         synchronize: false,
       }),
     }),
