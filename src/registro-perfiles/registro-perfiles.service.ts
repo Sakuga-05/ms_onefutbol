@@ -12,12 +12,44 @@ export interface RegistroPerfilResponse {
   jugadorExistenteVinculado: boolean;
 }
 
+export interface RegistroPerfilStatus {
+  hasAficionado: boolean;
+  hasJugador: boolean;
+  hasProfile: boolean;
+}
+
 @Injectable()
 export class RegistroPerfilesService {
   constructor(
     @InjectDataSource()
     private readonly dataSource: DataSource,
   ) {}
+
+  async getStatus(authenticatedEmail: string): Promise<RegistroPerfilStatus> {
+    const email = authenticatedEmail.trim().toLowerCase();
+    const [aficionado, jugador] = await Promise.all([
+      this.dataSource
+        .getRepository(Aficionado)
+        .createQueryBuilder('aficionado')
+        .select('aficionado.id')
+        .where('LOWER(TRIM(aficionado.correoElectronico)) = :email', { email })
+        .getOne(),
+      this.dataSource
+        .getRepository(Jugador)
+        .createQueryBuilder('jugador')
+        .select('jugador.id')
+        .where('LOWER(TRIM(jugador.correoElectronico)) = :email', { email })
+        .getOne(),
+    ]);
+    const hasAficionado = Boolean(aficionado);
+    const hasJugador = Boolean(jugador);
+
+    return {
+      hasAficionado,
+      hasJugador,
+      hasProfile: hasAficionado || hasJugador,
+    };
+  }
 
   async register(
     dto: RegistroPerfilDto,

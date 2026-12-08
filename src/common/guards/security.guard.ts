@@ -110,10 +110,7 @@ export class SecurityGuard implements CanActivate {
         ? response.data.email.trim().toLowerCase()
         : '';
     if (!response.data.allowed && authenticatedEmail) {
-      if (
-        request.method.toUpperCase() === 'POST' &&
-        this.getPermissionUrl(request.path) === '/api/perfiles/registro'
-      ) {
+      if (this.isProfileOnboardingRoute(request)) {
         (request as AuthenticatedRequest).authenticatedEmail =
           authenticatedEmail;
         return true;
@@ -146,6 +143,15 @@ export class SecurityGuard implements CanActivate {
     (request as AuthenticatedRequest).authenticatedEmail = authenticatedEmail;
 
     return true;
+  }
+
+  private isProfileOnboardingRoute(request: Request): boolean {
+    const path = this.getPermissionUrl(request.path);
+    const method = request.method.toUpperCase();
+    return (
+      (method === 'GET' && path === '/api/perfiles/me/status') ||
+      (method === 'POST' && path === '/api/perfiles/registro')
+    );
   }
 
   private extractBearerToken(authorization?: string): string {
