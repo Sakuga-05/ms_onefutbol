@@ -1,27 +1,16 @@
-# Etapa 1: Compilacion de la aplicacion NestJS
-FROM node:24-alpine AS builder
-
+FROM node:22-alpine AS build
 WORKDIR /app
-
-COPY package.json package-lock.json ./
+COPY package*.json ./
 RUN npm ci
-
 COPY . .
 RUN npm run build
 
-# Etapa 2: Imagen de produccion
-FROM node:24-alpine
-
+FROM node:22-alpine AS runtime
 WORKDIR /app
-
 ENV NODE_ENV=production
-
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
-
-COPY --from=builder /app/dist ./dist
-RUN mkdir -p /app/uploads
-
+COPY package*.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+COPY --from=build /app/dist ./dist
+RUN mkdir -p uploads
 EXPOSE 4000
-
-CMD ["node", "dist/main"]
+CMD ["node", "dist/main.js"]
