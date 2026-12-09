@@ -123,15 +123,18 @@ describe('SecurityGuard', () => {
     });
   });
 
-  it('allows an authenticated account without a profile to submit its profile registration', async () => {
+  it.each([
+    ['GET', '/perfiles/me/status'],
+    ['POST', '/perfiles/registro'],
+  ])('allows a valid account without a role permission to use onboarding %s %s', async (method, path) => {
     jest
       .spyOn(axios, 'post')
       .mockResolvedValue(permissionResponse(false, 'NewUser@Example.com'));
     const context = createContext(
       'http',
       'Bearer test-token',
-      '/perfiles/registro',
-      'POST',
+      path,
+      method,
     );
 
     await expect(guard.canActivate(context)).resolves.toBe(true);

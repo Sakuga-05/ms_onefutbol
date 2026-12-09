@@ -1,9 +1,35 @@
 import { jest } from '@jest/globals';
 import type { DataSource, EntityManager } from 'typeorm';
+import { Aficionado } from '../aficionados/entities/aficionado.entity';
+import { Jugador } from '../jugadores/entities/jugador.entity';
 import { RegistroPerfilDto, TipoPerfil } from './dto/registro-perfil.dto';
 import { RegistroPerfilesService } from './registro-perfiles.service';
 
 describe('RegistroPerfilesService', () => {
+  it('reports whether the authenticated account already has either sports profile', async () => {
+    const makeRepository = (profile: { id: number } | null) => {
+      const queryBuilder = {
+        select: () => queryBuilder,
+        where: () => queryBuilder,
+        getOne: async () => profile,
+      };
+      return { createQueryBuilder: () => queryBuilder };
+    };
+    const dataSource = {
+      getRepository: (entity: typeof Aficionado | typeof Jugador) =>
+        entity === Aficionado
+          ? makeRepository({ id: 8 })
+          : makeRepository(null),
+    } as unknown as DataSource;
+    const service = new RegistroPerfilesService(dataSource);
+
+    await expect(service.getStatus('Fan@Example.com')).resolves.toEqual({
+      hasAficionado: true,
+      hasJugador: false,
+      hasProfile: true,
+    });
+  });
+
   it('links an existing player by identification to the authenticated email', async () => {
     const existingPlayer = {
       id: 21,
