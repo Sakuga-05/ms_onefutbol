@@ -31,6 +31,7 @@ import { TorneosModule } from './torneos/torneos.module';
 import { NotificationsModule } from './gateways/notifications/notifications.module';
 import { SecurityGuard } from './common/guards/security.guard';
 import { RegistroPerfilesModule } from './registro-perfiles/registro-perfiles.module';
+import { ChatModule } from './chat/chat.module';
 
 @Module({
   imports: [
@@ -78,6 +79,7 @@ import { RegistroPerfilesModule } from './registro-perfiles/registro-perfiles.mo
     GruposModule,
     FinalesModule,
     RegistroPerfilesModule,
+    ChatModule,
   ],
   providers: [
     {
