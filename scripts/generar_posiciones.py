@@ -46,6 +46,79 @@ def submit_position(client: Any, position: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def get_eligible_match_ids() -> list[int]:
+    import mysql.connector
+
+    connection = mysql.connector.connect(
+        host=os.environ.get("DB_HOST", "localhost"),
+        port=int(os.environ.get("DB_PORT", "3306")),
+        user=os.environ.get("DB_USER", "admin_negocio"),
+        password=os.environ.get("DB_PASS", "negocio123"),
+        database=os.environ.get("DB_NAME", "onefutbol_db"),
+    )
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            """
+            SELECT DISTINCT p.id
+            FROM partidos p
+            JOIN pelotas pe ON pe.partido_id = p.id
+            JOIN contratos c
+              ON c.equipo_id IN (p.equipo_local_id, p.equipo_visitante_id)
+             AND c.activo = 1
+            WHERE UPPER(TRIM(p.estado)) = 'EN PROCESO'
+              AND p.equipo_local_id IS NOT NULL
+              AND p.equipo_visitante_id IS NOT NULL
+            ORDER BY p.id
+            """
+        )
+        return [int(row[0]) for row in cursor.fetchall()]
+    finally:
+        connection.close()
+
+
+def run_all_matches(interval: float) -> None:
+    socket_url = os.environ.get("SOCKET_URL", "http://localhost:3000").rstrip("/")
+    import socketio
+
+    client: Any = None
+    rng = random.Random()
+    try:
+        while client is None or not client.connected:
+            client = socketio.Client(reconnection=True)
+            try:
+                client.connect(socket_url)
+            except Exception as error:
+                print(f"Backend aún no disponible: {error}; reintentando...")
+                time.sleep(5)
+
+        while True:
+            try:
+                match_ids = get_eligible_match_ids()
+                if not match_ids:
+                    print("No hay partidos EN PROCESO elegibles; reintentando...")
+                for match_id in match_ids:
+                    try:
+                        result = submit_position(
+                            client,
+                            random_position(match_id, rng),
+                        )
+                        print(
+                            f"Partido #{result['partidoId']}: posición enviada "
+                            f"({len(result['posiciones'])} elementos)"
+                        )
+                    except Exception as error:
+                        print(f"Partido #{match_id}: no se pudo actualizar: {error}")
+            except Exception as error:
+                print(f"No se pudieron consultar los partidos: {error}")
+            time.sleep(interval)
+    except KeyboardInterrupt:
+        print("\nGeneración detenida por el usuario.")
+    finally:
+        if client is not None and client.connected:
+            client.disconnect()
+
+
 def run(
     match_id: int | None,
     count: int | None,
@@ -87,6 +160,11 @@ def main() -> None:
             "Genera coordenadas aleatorias en Python y las envía al backend "
             "mediante Socket.IO."
         )
+    )
+    parser.add_argument(
+        "--all-partidos",
+        action="store_true",
+        help="Genera posiciones indefinidamente para todos los partidos elegibles.",
     )
     parser.add_argument(
         "--partido-id",
@@ -133,7 +211,16 @@ def main() -> None:
     if args.interval < 0:
         parser.error("--interval no puede ser negativo")
 
+    if args.all_partidos and any(
+        value is not None
+        for value in (args.partido_id, args.jugador_id, args.pelota_id, args.count)
+    ):
+        parser.error("--all-partidos no se puede combinar con IDs ni --count")
+
     try:
+        if args.all_partidos:
+            run_all_matches(args.interval)
+            return
         run(
             args.partido_id,
             args.count,
